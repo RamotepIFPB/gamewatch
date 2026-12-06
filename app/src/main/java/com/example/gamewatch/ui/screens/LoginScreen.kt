@@ -24,6 +24,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.platform.LocalFocusManager
 import com.example.gamewatch.viewmodel.AuthViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 
 @Composable
 fun LoginScreen(
@@ -35,7 +37,7 @@ fun LoginScreen(
     var senha by rememberSaveable { mutableStateOf("") }
     var mostrarSenha by rememberSaveable { mutableStateOf(false) }
 
-    val uiState = viewModel.uiState
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
 
     LaunchedEffect(uiState.isAuthenticated) {
@@ -154,9 +156,11 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (uiState.error != null) {
+            val mensagemErro = uiState.error
+
+            if (mensagemErro != null) {
                 Text(
-                    text = uiState.error,
+                    text = mensagemErro,
                     color = Color(0xFFFF6B6B),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()

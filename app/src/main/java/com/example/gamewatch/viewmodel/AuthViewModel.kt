@@ -2,10 +2,10 @@
 package com.example.gamewatch.viewmodel
 
 import androidx.lifecycle.ViewModel
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import com.example.gamewatch.data.repository.AuthRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class AuthUiState(
     val isLoading: Boolean = false,
@@ -14,22 +14,22 @@ data class AuthUiState(
     val successMessage: String? = null
 )
 
-class AuthViewModel : ViewModel() {
+class AuthViewModel(
+    private val repository: AuthRepository
+) : ViewModel() {
 
-    private val repository = AuthRepository()
-
-    var uiState by mutableStateOf(AuthUiState())
-        private set
+    private val _uiState = MutableStateFlow(AuthUiState())
+    val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     init {
-        uiState = uiState.copy(
+        _uiState.value = _uiState.value.copy(
             isAuthenticated = repository.usuarioAtual() != null
         )
     }
 
     // Realizar login
     fun login(email: String, senha: String) {
-        uiState = uiState.copy(
+        _uiState.value = _uiState.value.copy(
             isLoading = true,
             error = null,
             successMessage = null
@@ -37,15 +37,14 @@ class AuthViewModel : ViewModel() {
 
         repository.login(email, senha)
             .addOnCompleteListener { task ->
-
                 if (task.isSuccessful) {
-                    uiState = uiState.copy(
+                    _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isAuthenticated = true,
                         successMessage = "Login realizado com sucesso!"
                     )
                 } else {
-                    uiState = uiState.copy(
+                    _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         error = task.exception?.localizedMessage
                             ?: "Não foi possível realizar o login."
@@ -56,7 +55,7 @@ class AuthViewModel : ViewModel() {
 
     // Criar uma nova conta
     fun cadastrar(email: String, senha: String) {
-        uiState = uiState.copy(
+        _uiState.value = _uiState.value.copy(
             isLoading = true,
             error = null,
             successMessage = null
@@ -64,15 +63,14 @@ class AuthViewModel : ViewModel() {
 
         repository.cadastrar(email, senha)
             .addOnCompleteListener { task ->
-
                 if (task.isSuccessful) {
-                    uiState = uiState.copy(
+                    _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isAuthenticated = true,
                         successMessage = "Conta criada com sucesso!"
                     )
                 } else {
-                    uiState = uiState.copy(
+                    _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         error = task.exception?.localizedMessage
                             ?: "Não foi possível criar a conta."
@@ -81,12 +79,13 @@ class AuthViewModel : ViewModel() {
             }
     }
 
-    // Encerrar sessão
+    // Realizar logout
     fun logout() {
         repository.logout()
 
-        uiState = AuthUiState(
+        _uiState.value = AuthUiState(
             isAuthenticated = false
         )
     }
 }
+

@@ -5,19 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.gamewatch.ui.theme.GameWatchTheme
-import com.example.gamewatch.ui.screens.GameTestScreen
-import com.example.gamewatch.ui.screens.CatalogGameTestScreen
 import com.example.gamewatch.navigation.NavGraph
+import com.example.gamewatch.ui.theme.GameWatchTheme
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -25,7 +19,12 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             GameWatchTheme {
-                NavGraph()
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    NavGraph()
+                }
             }
         }
     }

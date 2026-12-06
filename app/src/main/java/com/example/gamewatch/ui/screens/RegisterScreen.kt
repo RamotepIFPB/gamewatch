@@ -23,6 +23,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gamewatch.viewmodel.AuthViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 
 @Composable
 fun RegisterScreen(
@@ -37,7 +39,7 @@ fun RegisterScreen(
     var mostrarConfirmacao by rememberSaveable { mutableStateOf(false) }
     var erroValidacao by remember { mutableStateOf<String?>(null) }
 
-    val uiState = viewModel.uiState
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
 
     LaunchedEffect(uiState.isAuthenticated) {

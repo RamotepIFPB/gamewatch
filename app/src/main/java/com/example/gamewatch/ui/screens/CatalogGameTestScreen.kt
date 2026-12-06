@@ -4,22 +4,20 @@ package com.example.gamewatch.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.gamewatch.data.model.CatalogGame
-import com.example.gamewatch.data.repository.CatalogGameRepository
-import androidx.compose.runtime.LaunchedEffect
+import com.example.gamewatch.viewmodel.AdminCatalogViewModel
+import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun CatalogGameTestScreen() {
 
-    val repository = remember { CatalogGameRepository() }
-
-    var jogos by remember { mutableStateOf<List<CatalogGame>>(emptyList()) }
+    val viewModel: AdminCatalogViewModel = koinViewModel()
+    val uiState by viewModel.uiState.collectAsState()
 
     var nome by remember { mutableStateOf("") }
     var desenvolvedora by remember { mutableStateOf("") }
@@ -33,8 +31,7 @@ fun CatalogGameTestScreen() {
         mutableStateOf<CatalogGame?>(null)
     }
 
-    var mensagem by remember { mutableStateOf("") }
-    var carregando by remember { mutableStateOf(false) }
+    var mensagemLocal by remember { mutableStateOf("") }
 
     fun limparFormulario() {
         nome = ""
@@ -47,18 +44,14 @@ fun CatalogGameTestScreen() {
         jogoEmEdicao = null
     }
 
-    fun carregarJogos() {
-        carregando = true
+    LaunchedEffect(Unit) {
+        viewModel.carregarJogos()
+    }
 
-        repository.listarJogos()
-            .addOnSuccessListener { lista ->
-                jogos = lista
-                carregando = false
-            }
-            .addOnFailureListener { erro ->
-                mensagem = "Erro ao carregar jogos: ${erro.message}"
-                carregando = false
-            }
+    LaunchedEffect(uiState.mensagemSucesso) {
+        if (uiState.mensagemSucesso != null) {
+            limparFormulario()
+        }
     }
 
     fun salvarJogo() {
@@ -74,7 +67,7 @@ fun CatalogGameTestScreen() {
             atual < 0 ||
             original < 0
         ) {
-            mensagem = "Preencha os campos obrigatórios corretamente!"
+            mensagemLocal = "Preencha os campos obrigatórios corretamente!"
             return
         }
 
@@ -89,30 +82,13 @@ fun CatalogGameTestScreen() {
             estaEmPromocao = estaEmPromocao
         )
 
-        val operacao = if (jogoEmEdicao == null) {
-            repository.adicionarJogo(jogo)
+        mensagemLocal = ""
+
+        if (jogoEmEdicao == null) {
+            viewModel.adicionarJogo(jogo)
         } else {
-            repository.atualizarJogo(jogo)
+            viewModel.atualizarJogo(jogo)
         }
-
-        operacao
-            .addOnSuccessListener {
-                mensagem = if (jogoEmEdicao == null) {
-                    "Jogo cadastrado com sucesso!"
-                } else {
-                    "Jogo atualizado com sucesso!"
-                }
-
-                limparFormulario()
-                carregarJogos()
-            }
-            .addOnFailureListener { erro ->
-                mensagem = "Erro ao salvar jogo: ${erro.message}"
-            }
-    }
-
-    LaunchedEffect(Unit) {
-        carregarJogos()
     }
 
     Column(
@@ -186,7 +162,7 @@ fun CatalogGameTestScreen() {
         )
 
         Row(
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
                 checked = estaEmPromocao,
@@ -198,7 +174,8 @@ fun CatalogGameTestScreen() {
 
         Button(
             onClick = { salvarJogo() },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !uiState.carregando
         ) {
             Text(
                 if (jogoEmEdicao == null) {
@@ -213,7 +190,7 @@ fun CatalogGameTestScreen() {
             OutlinedButton(
                 onClick = {
                     limparFormulario()
-                    mensagem = "Edição cancelada."
+                    mensagemLocal = "Edição cancelada."
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -221,98 +198,107 @@ fun CatalogGameTestScreen() {
             }
         }
 
-        if (mensagem.isNotBlank()) {
+        if (mensagemLocal.isNotBlank()) {
+            Text(
+                text = mensagemLocal,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        uiState.mensagemSucesso?.let { mensagem ->
             Text(
                 text = mensagem,
                 color = MaterialTheme.colorScheme.primary
             )
         }
 
+        uiState.mensagemErro?.let { erro ->
+            Text(
+                text = erro,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
         HorizontalDivider()
 
         Text(
-            text = "Jogos cadastrados (${jogos.size})",
+            text = "Jogos cadastrados (${uiState.jogos.size})",
             style = MaterialTheme.typography.titleLarge
         )
 
-        if (carregando) {
+        if (uiState.carregando) {
             CircularProgressIndicator()
-        } else if (jogos.isEmpty()) {
+        }
+
+        if (!uiState.carregando && uiState.jogos.isEmpty()) {
             Text("Nenhum jogo cadastrado.")
-        } else {
+        }
 
-            jogos.forEach { jogo ->
+        uiState.jogos.forEach { jogo ->
 
-                Card(
-                    modifier = Modifier.fillMaxWidth()
+            Card(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+
+                    Text(
+                        text = jogo.nome,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    Text("Desenvolvedora: ${jogo.desenvolvedora}")
+                    Text("Descrição: ${jogo.descricao}")
+                    Text("Preço atual: R$ ${jogo.precoAtual}")
+                    Text("Preço original: R$ ${jogo.precoOriginal}")
+
+                    Text(
+                        if (jogo.estaEmPromocao) {
+                            "Em promoção"
+                        } else {
+                            "Sem promoção"
+                        }
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
 
-                        Text(
-                            text = jogo.nome,
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                        Button(
+                            onClick = {
+                                nome = jogo.nome
+                                desenvolvedora = jogo.desenvolvedora
+                                descricao = jogo.descricao
+                                precoAtual = jogo.precoAtual.toString()
+                                precoOriginal = jogo.precoOriginal.toString()
+                                imagemUrl = jogo.imagemUrl
+                                estaEmPromocao = jogo.estaEmPromocao
+                                jogoEmEdicao = jogo
 
-                        Text("Desenvolvedora: ${jogo.desenvolvedora}")
-
-                        Text("Descrição: ${jogo.descricao}")
-
-                        Text("Preço atual: R$ ${jogo.precoAtual}")
-
-                        Text("Preço original: R$ ${jogo.precoOriginal}")
-
-                        Text(
-                            if (jogo.estaEmPromocao) {
-                                "Em promoção"
-                            } else {
-                                "Sem promoção"
-                            }
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                mensagemLocal = "Editando ${jogo.nome}"
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = !uiState.carregando
                         ) {
+                            Text("Editar")
+                        }
 
-                            Button(
-                                onClick = {
-                                    nome = jogo.nome
-                                    desenvolvedora = jogo.desenvolvedora
-                                    descricao = jogo.descricao
-                                    precoAtual = jogo.precoAtual.toString()
-                                    precoOriginal = jogo.precoOriginal.toString()
-                                    imagemUrl = jogo.imagemUrl
-                                    estaEmPromocao = jogo.estaEmPromocao
-                                    jogoEmEdicao = jogo
+                        OutlinedButton(
+                            onClick = {
+                                mensagemLocal = ""
+                                viewModel.excluirJogo(jogo.id)
 
-                                    mensagem = "Editando ${jogo.nome}"
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Editar")
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    repository.excluirJogo(jogo.id)
-                                        .addOnSuccessListener {
-                                            mensagem = "${jogo.nome} excluído!"
-                                            if (jogoEmEdicao?.id == jogo.id) {
-                                                limparFormulario()
-                                            }
-                                            carregarJogos()
-                                        }
-                                        .addOnFailureListener { erro ->
-                                            mensagem = "Erro ao excluir: ${erro.message}"
-                                        }
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Excluir")
-                            }
+                                if (jogoEmEdicao?.id == jogo.id) {
+                                    limparFormulario()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = !uiState.carregando
+                        ) {
+                            Text("Excluir")
                         }
                     }
                 }
@@ -320,3 +306,4 @@ fun CatalogGameTestScreen() {
         }
     }
 }
+
